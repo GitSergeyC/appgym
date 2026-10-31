@@ -200,9 +200,9 @@ function txRow(t){
   const det=(t.note?t.note+" · ":"")+(t.c==="mixed"?cn+" · "+ln.length+" поз.":ln.length>1?ln.length+" поз.: "+ln.slice(0,3).map(x=>String(x.n||x.raw||x.s||"").toLowerCase()).join(", ")+(ln.length>3?"…":""):ln.length?ln[0].s+" › "+ln[0].n:"");
   const simple=M.ui!=="old";
   return '<div class="tx" data-tx="'+t.id+'"><div class="ic" style="background:'+c.c+'">'+svg(c.i)+'</div><div class="nm"><b>'+esc(simple?txTitle(t):t.receipt||c.n)+
-    (t.foodLink?'<span class="link">+ в питании</span>':"")+(ln.length>1?'<span class="link">чек</span>':"")+"</b><small>"+esc(simple?(t.c==="mixed"?cn:c.n+(ln[0]&&ln[0].s&&ln[0].s!==c.n?" › "+ln[0].s:"")):det)+"</small></div>"+
+    (t.foodLink?'<span class="link">+ в питании</span>':"")+(ln.length>1?'<span class="link">чек</span>':"")+"</b><small>"+esc(simple?(ln.length>1?ln.length+" поз."+(t.note&&!t.receipt?" · "+t.note:""):c.n):det)+"</small></div>"+
     '<div class="am '+(t.t==="inc"?"pos":"")+'">'+(t.t==="inc"?"+":"−")+fmt(t.a)+"<small>"+esc(accOf(t.acc).n)+"</small></div></div>"+
-    (isOpen&&ln.length?'<div class="txlines">'+ln.map(x=>"<div><span>"+(t.c==="mixed"?esc(catOf(x.c).n)+" › ":"")+esc(x.n)+(x.q?" · "+String(x.q).replace(".",",")+" "+(x.u||""):"")+"</span><b>"+fmt(x.a)+"</b></div>").join("")+"</div>":"")+tools;
+    (isOpen&&ln.length?'<div class="txlines">'+ln.map(x=>"<div><span>"+(t.c==="mixed"&&!simple?esc(catOf(x.c).n)+" › ":"")+esc(x.n)+(x.q?" · "+String(x.q).replace(".",",")+" "+(x.u||""):"")+"</span><b>"+fmt(x.a)+"</b></div>").join("")+"</div>":"")+tools;
 }
 
 // ---------- куда ушло ----------
@@ -467,7 +467,7 @@ function renderSheet(){
   }
   if(Fm.lines.length){
     h+='<div class="lines">'+Fm.lines.map((l,i)=>'<div class="line'+(Fm.assign===i?" sel":"")+'"><div class="nm">'+(l.c?esc(l.n||l.raw||l.s)+"<small>"+esc(catOf(l.c).n+" › "+l.s)+(l.f?" · питание":"")+"</small>":'<button type="button" class="pickit" data-as="'+i+'">Выбрать позицию</button>')+
-      (l.raw?'<small class="raw" data-as="'+i+'">'+esc(l.raw)+(l.c?" · сменить":"")+"</small>":"")+"</div>"+
+      (l.c?'<small class="raw" data-as="'+i+'">'+(l.raw&&Fm.rc?"в чеке: «"+esc(l.raw)+"» · ":"")+"сменить</small>":l.raw?'<small class="raw" data-as="'+i+'">«'+esc(l.raw)+"» — выбрать позицию</small>":"")+"</div>"+
       (l.u?'<label class="mini">Кол-во, '+l.u+'<input class="inp" data-lq="'+i+'" inputmode="decimal" value="'+esc(l.q||"")+'"></label>':"<span></span>")+
       '<label class="mini">Сумма, ₸<input class="inp" data-la="'+i+'" inputmode="numeric" value="'+esc(l.a||"")+'"></label><button type="button" class="x" data-lx="'+i+'" aria-label="Убрать">×</button></div>').join("")+"</div>"+
       '<div class="total"><span>Итого, '+Fm.lines.length+' поз.</span><b id="tot">'+fmt(lineSum())+" ₸</b></div>";
@@ -717,7 +717,7 @@ window.MoneyAPI={openPrefilled(o){openSheet();setType(o.t);
   setTab(x){sub=x;renderMoney()},accOf,today,M,svg,PALETTE,save,rerender:()=>{save();if(!$("pageMoney").hidden)renderMoney()},catOf,findItems,items:t=>itemIndex().filter(x=>x.t===t),
   loading(msg){Fm={t:"exp",c:null,s:null,lines:[],acc:M.acc[M.acc.length>1?1:0].id,to:M.acc[0].id,a:"",d:today(),foodOn:true,q:"",note:"",own:null,busy:msg};
     sheet.hidden=false;document.body.style.overflow="hidden";renderSheet()},
-  openReceipt(o){if(sheet.hidden)this.loading("");Fm.busy=null;Fm.lines=o.lines;Fm.d=o.d||Fm.d;Fm.note=o.note||"";Fm.qr=o.qr;Fm.msg=o.msg;Fm.foodOn=false;Fm.link=o.link||null;
+  openReceipt(o){if(sheet.hidden)this.loading("");Fm.busy=null;Fm.rc=true;Fm.lines=o.lines;Fm.d=o.d||Fm.d;Fm.note=o.note||"";Fm.qr=o.qr;Fm.msg=o.msg;Fm.foodOn=false;Fm.link=o.link||null;
     if(o.edit)Fm.edit=o.edit;if(o.acc)Fm.acc=o.acc;
     if(!o.lines.length&&o.total)Fm.a=String(Math.round(o.total));
     const un=o.lines.findIndex(l=>!l.c);Fm.assign=un>=0?un:null;if(o.lines[0]&&o.lines[0].c)Fm.c=o.lines[0].c;renderSheet()}};
