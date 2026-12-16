@@ -82,6 +82,12 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-kok],[data
   const k=M.kin.find(x=>x.id===(b.dataset.kok||b.dataset.kno));if(!k)return;
   if(b.dataset.kno){M.kin=M.kin.filter(x=>x!==k);save();renderMoney();return}
   const g=guess(k.kind,k.who,k.desc)||{},key=norm(k.who||k.desc||""),agg=isAgg(key);
+  // категория распознана уверенно — сохраняем сразу, редактировать можно потом по записи
+  if(g.c&&g.s&&!agg&&!dupOf(k)){
+    const tx={id:M.nid++,d:k.d,t:k.kind,c:g.c,a:k.a,acc:k.acc,lines:[{c:g.c,s:g.s,n:g.n||g.s,a:k.a}],kaspi:true};
+    if(k.who||k.desc)tx.note=k.who||k.desc;
+    M.tx.push(tx);kaspiDone(k.id,tx);save();renderMoney();
+    wToast("Записано: "+(g.n||g.s)+" · "+fmt(k.a)+" ₸");return}
   A.openPrefilled({sug:agg?M.kmulti[key]:null,t:k.kind,c:g.c,s:g.s,n:g.n,a:k.a,acc:k.acc,d:k.d,note:k.who||k.desc||"",kin:k.id,
     msg:"Из Kaspi: «"+k.type+": "+fmt(k.a)+" ₸"+(k.who?" · "+k.who:"")+(k.desc?" · "+k.desc:"")+"». "+(agg?"Через «"+(k.who||k.desc)+"» можно заказать что угодно — выбери, что именно купил.":(g.c?"Категорию угадал — проверь.":"Выбери категорию.")+" Выбор запомню для «"+(k.who||k.desc||k.type)+"».")});
 });

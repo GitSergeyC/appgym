@@ -448,6 +448,18 @@ svg .dv{fill:var(--fg);font:600 16px var(--display)}
 .wrap{padding-bottom:calc(150px + var(--mb,0px))}
 body{margin:0}
 [hidden]{display:none!important}
+.shopblock{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.shophead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.shopdate{font-size:13px;color:var(--muted)}
+.shopdate input{margin-left:4px}
+.shoptot{margin:6px 0 8px;color:var(--muted);font-size:14px}
+.shoprow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.shoprow.done .shopname{text-decoration:line-through;opacity:.6}
+.shopname{flex:1;min-width:0}
+.shopname small{display:block;color:var(--muted)}
+.shopp{width:90px}
+.shopadd{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.shopadd .inp{flex:1 1 120px;min-width:0}
 </style>
 
 </head><body>
@@ -846,6 +858,7 @@ tb.onclick=()=>{
 };
 </script>
 <script src="food.js"></script>
+<script src="shop.js"></script>
 <script src="stats.js"></script>
 <script src="music.js"></script>
 <script src="editor.js"></script>
