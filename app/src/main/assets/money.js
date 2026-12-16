@@ -301,7 +301,7 @@ function editor(){
   let h='<div class="edhead"><button type="button" class="chipbtn" data-sub="rep">‹ Назад</button><b>Настройки денег</b></div>'+
    '<div class="card"><div class="label">Вид экрана</div><div class="muted">Простой — одна главная цифра, добавление в два шага. Прежний — как было раньше. Данные общие.</div><div class="seg"><button type="button" data-ui="simple" aria-pressed="'+(M.ui!=="old")+'">Простой</button><button type="button" data-ui="old" aria-pressed="'+(M.ui==="old")+'">Прежний</button></div></div>'+
    '<div class="card"><div class="label">Учётный месяц</div><div class="muted">Период начинается в день, когда записана зарплата (кроме аванса). Окно зарплаты нужно для подсказки «до зарплаты N дней».</div>'+
-   '<div class="fgrid" style="grid-template-columns:1fr 1fr 1fr"><label>Зарплата с<input class="inp" id="salF" inputmode="numeric" value="'+M.sal.from+'"></label><label>по число<input class="inp" id="salT" inputmode="numeric" value="'+M.sal.to+'"></label></div><div class="label" style="margin-top:12px">Лимиты на месяц, ₸</div><div class="muted">Сумма лимитов — бюджет на месяц. Пустое поле — без лимита.</div><div class="fgrid" style="grid-template-columns:1fr 1fr 1fr">'+LIM.map(g=>'<label>'+g.n+'<input class="inp" data-lim="'+g.k+'" inputmode="numeric" placeholder="нет" value="'+(M.lim[g.k]||"")+'"></label>').join("")+'</div></div>'+
+   '<div class="fgrid" style="grid-template-columns:1fr 1fr 1fr"><label>Зарплата с<input class="inp" id="salF" inputmode="numeric" value="'+M.sal.from+'"></label><label>по число<input class="inp" id="salT" inputmode="numeric" value="'+M.sal.to+'"></label></div><div class="label" style="margin-top:12px">Бюджеты на месяц, ₸</div><div class="muted">Сумма лимитов — бюджет на месяц. Категорию можно отнести только к одному бюджету. Пустой лимит — без ограничения.</div>'+blEditor()+'</div>'+
    '<div class="card"><div class="label">Рабочий день</div><div class="muted">До этого часа ночи записи идут во вчерашний день: чаевые после полуночи, поздний ужин, тренировка. Касается денег, питания и зала.</div>'+
    '<label class="fl">День заканчивается в<select class="inp" id="dayEnd">'+[0,1,2,3,4,5,6].map(h=>'<option value="'+h+'"'+((S.dayEnd==null?4:+S.dayEnd)===h?" selected":"")+">"+h+":00"+(h===0?" (полночь)":"")+"</option>").join("")+"</select></label></div>"+
    (window.Android&&Android.notify?'<div class="card"><div class="label">Виджет в шторке</div><label class="chk"><input type="checkbox" id="notifOn"'+(M.notif!==false?" checked":"")+'>Показывать «+ Доход / + Расход / Чек» и итог дня в уведомлениях</label></div>':"")+
@@ -363,7 +363,7 @@ root.addEventListener("change",e=>{const t=e.target,d=t.dataset,cats=M.cats[edT]
   if(t.id==="dayEnd"){S.dayEnd=+t.value;save();toast("Готово. Перезапусти приложение, чтобы питание тоже пересчиталось");rerender();return}
   if(t.id==="kaspiOn"){M.kaspiOff=!t.checked;save();return}
   if(t.id==="notifOn"){M.notif=t.checked;save();pushNotif();return}
-  if(t.dataset.lim){M.lim[t.dataset.lim]=+String(t.value).replace(/\D/g,"")||0;M.budget=LIM.reduce((s,g)=>s+(M.lim[g.k]||0),0);rerender();return}
+  if(t.dataset.bl){const b=blines().find(x=>x.id===t.dataset.bl);if(b){if(t.dataset.f==="n")b.n=t.value.trim()||b.n;else b.lim=+String(t.value).replace(/\D/g,"")||0;M.budget=blines().reduce((s,x)=>s+(x.lim||0),0)}rerender();return}
   if(t.id==="salF"){M.sal.from=Math.min(28,Math.max(1,+t.value||15));rerender()}
   else if(t.id==="salT"){M.sal.to=Math.min(31,Math.max(1,+t.value||18));rerender()}
   else if(t.id==="bud"){M.budget=+String(t.value).replace(/\D/g,"")||0;rerender()}
@@ -728,14 +728,31 @@ window.addEventListener("DOMContentLoaded",()=>{if(!$("pageMoney").hidden)render
 // добавление как в «Финансах»: категория → подкатегория и сумма на своей клавиатуре.
 let sOpen=null,sOv=null;
 function daysLeft(){const t=parse(today()),nx=new Date(t.getFullYear(),t.getMonth()+(t.getDate()>=M.sal.from?1:0),M.sal.from,12);return Math.max(1,Math.round((nx-t)/864e5))}
-// лимиты по группам: бюджет на месяц = сумма лимитов
-const LIM=[{k:"eat",n:"Еда",cats:["food","cafe"]},{k:"fun",n:"Развлечения",cats:["fun"]},{k:"habit",n:"Привычки",cats:["habit"]}];
+// бюджеты: свои группы категорий с лимитом. Бюджет на месяц = сумма лимитов.
+function blines(){
+  if(!M.blines){const L=M.lim||{};M.blines=[{id:"eat",n:"Еда",cats:["food","cafe"],lim:+L.eat||0},{id:"fun",n:"Развлечения",cats:["fun"],lim:+L.fun||0},{id:"habit",n:"Привычки",cats:["habit"],lim:+L.habit||0}];delete M.lim;save()}
+  return M.blines;
+}
 const groupSpent=(P,cats)=>expLines(P).filter(l=>cats.includes(l.c)).reduce((s,l)=>s+l.a,0);
 function limBlock(P){
-  if(!P.open||P.custom||!LIM.some(g=>M.lim[g.k]))return "";
-  return '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">'+LIM.filter(g=>M.lim[g.k]).map(g=>{
-    const sp=groupSpent(P,g.cats),lim=M.lim[g.k],over=sp>lim,pct=Math.min(100,sp/lim*100);
-    return '<div><div class="kv" style="padding:0"><span>'+g.n+'</span><b class="'+(over?"neg":"")+'">'+fmt(sp)+" / "+fmt(lim)+' ₸</b></div><div class="track"><i style="width:'+pct+'%"></i></div></div>'}).join("")+"</div>";
+  const L=blines().filter(b=>b.lim>0);
+  if(!P.open||P.custom||!L.length)return "";
+  return '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">'+L.map(b=>{
+    const sp=groupSpent(P,b.cats),over=sp>b.lim,pct=Math.min(100,sp/b.lim*100);
+    return '<div><div class="kv" style="padding:0"><span>'+esc(b.n)+'</span><b class="'+(over?"neg":"")+'">'+fmt(sp)+" / "+fmt(b.lim)+' ₸</b></div><div class="track"><i style="width:'+pct+'%"></i></div></div>'}).join("")+"</div>";
+}
+function budgetCard(P){
+  const L=blines().filter(b=>b.lim>0);if(!L.length)return "";
+  const tl=L.reduce((s,b)=>s+b.lim,0),ts=L.reduce((s,b)=>s+groupSpent(P,b.cats),0);
+  return '<div class="card"><span class="label">Бюджет · '+(P.open?"сейчас":"за период")+'</span><div class="kv"><span>Всего осталось</span><b class="'+(tl-ts<0?"neg":"")+'">'+fmt(tl-ts)+" ₸</b></div>"+
+    L.map(b=>{const sp=groupSpent(P,b.cats),left=b.lim-sp;
+      return '<div style="margin-top:12px"><div class="kv" style="padding:0"><span>'+esc(b.n)+'</span><b class="'+(left<0?"neg":"")+'">'+(left>=0?"осталось "+fmt(left):"перебор "+fmt(-left))+' ₸</b></div><div class="muted" style="font-size:13px">потрачено '+fmt(sp)+" из "+fmt(b.lim)+' ₸</div><div class="track"><i style="width:'+Math.min(100,sp/b.lim*100)+'%"></i></div></div>'}).join("")+"</div>";
+}
+function blEditor(){
+  const exp=M.cats.exp;
+  return blines().map(b=>'<div style="border-top:1px solid var(--line);padding:10px 0"><div class="fgrid" style="grid-template-columns:2fr 1fr auto"><input class="inp" value="'+esc(b.n)+'" data-bl="'+b.id+'" data-f="n" aria-label="Название бюджета"><input class="inp" inputmode="numeric" placeholder="лимит" value="'+(b.lim||"")+'" data-bl="'+b.id+'" data-f="lim" aria-label="Лимит, ₸"><button type="button" class="chipbtn" data-bdel="'+b.id+'">Удалить</button></div>'+
+    '<div class="muted" style="margin:8px 0 4px">Категории в этом бюджете:</div><div class="chips">'+exp.map(c=>'<button type="button" class="chipbtn" aria-pressed="'+b.cats.includes(c.id)+'" data-bl="'+b.id+'" data-bc="'+c.id+'"'+(b.cats.includes(c.id)?' style="background:var(--accent-soft)"':"")+">"+esc(c.n)+"</button>").join("")+"</div></div>").join("")+
+    '<button type="button" class="chipbtn" style="margin-top:10px" data-badd="1">+ Добавить бюджет</button>';
 }
 function sHead(P){
   const s=sums(P),last=starts().length-1,ptxt=P.custom?P.label:short(P.a)+" – "+(P.open?"сейчас":short(P.b));
@@ -765,6 +782,7 @@ function sAnalysis(P){
       let x='<button type="button" class="rrow" data-sx="open" data-cat="'+esc(r.c)+'" aria-expanded="'+op+'"><span class="no"><span class="sdot" style="background:'+c.c+'"></span></span><span class="nm"><b>'+esc(c.n)+'</b><span class="mbar2"><i style="width:'+(r.a/max*100)+"%;background:"+c.c+'"></i></span></span><span class="am">'+fmt(r.a)+"<small>"+Math.round(r.a/tot*100)+"%</small></span></button>";
       if(op)x+='<div class="ssubs">'+agg(L.filter(l=>l.c===r.c),"sub").map(sr=>'<button type="button" data-sx="sub" data-cat="'+esc(r.c)+'" data-s="'+esc(sr.s)+'"><span>'+esc(sr.s)+"</span><span>"+fmt(sr.a)+" ›</span></button>").join("")+"</div>";
       return x}).join("")+"</div>"}
+  if(!inc&&!P.custom)h+=budgetCard(P);
   if(!inc&&M.budget&&P.open&&!P.custom){const s=sums(P),left=M.budget-s.e,dl=daysLeft();
     h+='<div class="card"><span class="label">План на месяц · '+fmt(M.budget)+' ₸</span><div class="track"><i style="width:'+Math.min(100,s.e/M.budget*100)+'%"></i></div>'+
       '<div class="kv"><span>Уже потратил</span><b>'+fmt(s.e)+" ₸</b></div>"+
@@ -860,4 +878,9 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-kfix]");if(!b)return;
   const a=M.acc.find(x=>x.id===b.dataset.kfix),r=a&&kRef(a);if(!r)return;
   a.start=(+a.start||0)+r.diff;save();renderMoney();toast("Остаток "+a.n+": "+fmt(accBal(a))+" ₸")});
+root.addEventListener("click",e=>{const b=e.target.closest("[data-bc],[data-bdel],[data-badd]");if(!b)return;const L=blines();
+  if(b.dataset.badd!=null)L.push({id:"b"+Date.now(),n:"Новый бюджет",cats:[],lim:0});
+  else if(b.dataset.bdel!=null)M.blines=L.filter(x=>x.id!==b.dataset.bdel);
+  else{const ln=L.find(x=>x.id===b.dataset.bl),cid=b.dataset.bc;if(ln){const on=ln.cats.includes(cid);L.forEach(x=>x.cats=x.cats.filter(c=>c!==cid));if(!on)ln.cats.push(cid)}}
+  M.budget=blines().reduce((s,x)=>s+(x.lim||0),0);rerender()});
 })();
