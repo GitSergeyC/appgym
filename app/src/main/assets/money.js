@@ -783,12 +783,12 @@ function sAnalysis(P){
       if(op)x+='<div class="ssubs">'+agg(L.filter(l=>l.c===r.c),"sub").map(sr=>'<button type="button" data-sx="sub" data-cat="'+esc(r.c)+'" data-s="'+esc(sr.s)+'"><span>'+esc(sr.s)+"</span><span>"+fmt(sr.a)+" ›</span></button>").join("")+"</div>";
       return x}).join("")+"</div>"}
   if(!inc&&!P.custom)h+=budgetCard(P);
-  if(!inc&&M.budget&&P.open&&!P.custom){const s=sums(P),left=M.budget-s.e,dl=daysLeft();
-    h+='<div class="card"><span class="label">План на месяц · '+fmt(M.budget)+' ₸</span><div class="track"><i style="width:'+Math.min(100,s.e/M.budget*100)+'%"></i></div>'+
-      '<div class="kv"><span>Уже потратил</span><b>'+fmt(s.e)+" ₸</b></div>"+
-      '<div class="kv"><span>Ещё можно до зарплаты</span><b class="'+(left>=0?"":"neg")+'">'+fmt(left)+" ₸</b></div>"+
-      (left>0?'<div class="daily"><span>'+fmt(left)+" ÷ "+dl+' дн.</span><b>≈ '+fmt(left/dl)+" ₸ в день</b></div>":"")+
-      '<div class="muted" style="font-size:13px">Это цифра сверху главного экрана. Сумму плана меняешь в настройках.</div></div>'}
+  if(!inc&&M.budget&&P.open&&!P.custom){const L=blines().filter(b=>b.lim>0),inB=L.reduce((s,b)=>s+groupSpent(P,b.cats),0),out=sums(P).e-inB,left=M.budget-inB,dl=daysLeft();
+    h+='<div class="card"><span class="label">План на месяц · '+fmt(M.budget)+' ₸</span><div class="track"><i style="width:'+Math.min(100,Math.max(0,inB/M.budget*100))+'%"></i></div>'+
+      '<div class="kv"><span>Уже потратил по бюджетам</span><b>'+fmt(inB)+' ₸</b></div>'+
+      '<div class="kv"><span>Не вошло в бюджет</span><b>'+fmt(out)+' ₸</b></div>'+
+      '<div class="kv"><span>Ещё можно тратить до зарплаты</span><b class="'+(left>=0?"":"neg")+'">'+fmt(left)+' ₸</b></div>'+
+      (left>0?'<div class="daily"><span>'+fmt(left)+" ÷ "+dl+' дн.</span><b>≈ '+fmt(left/dl)+" ₸ в день</b></div>":"")+"</div>"}
   if(inc){const T=L.filter(l=>l.c==="tips");if(T.length){const days={};T.forEach(l=>days[l.d]=(days[l.d]||0)+l.a);const dk=Object.keys(days),tt=T.reduce((s,l)=>s+l.a,0),best=dk.slice().sort((a,b)=>days[b]-days[a])[0],card=T.filter(l=>/карт|kaspi|перевод/i.test(l.n||"")).reduce((s,l)=>s+l.a,0);
     h+='<div class="card"><span class="label">Чаевые</span><div class="kv"><span>Смен с чаевыми</span><b>'+dk.length+'</b></div><div class="kv"><span>В среднем за смену</span><b>'+fmt(tt/dk.length)+' ₸</b></div><div class="kv"><span>Лучшая смена</span><b>'+fmt(days[best])+" ₸ · "+short(best)+'</b></div><div class="kv"><span>На карту / наличными</span><b>'+fmt(card)+" / "+fmt(tt-card)+"</b></div></div>"}}
   return h+accCard()+loansCard();
