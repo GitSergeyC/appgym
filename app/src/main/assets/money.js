@@ -6,7 +6,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const M=S.money=S.money||{};
 if(!M.cats)M.cats={exp:clone(MCAT.EXP),inc:clone(MCAT.INC)};
 if(!M.acc)M.acc=[{id:"cash",n:"Наличные",i:"cash",c:"#6cd39a",start:0},{id:"kaspi",n:"Kaspi Gold",i:"card",c:"#f08a7e",start:0}];
-M.tx=M.tx||[];M.budget=M.budget||0;M.sal=M.sal||{from:15,to:18};M.nid=M.nid||1;M.loans=M.loans||[];
+M.tx=M.tx||[];M.budget=M.budget||0;M.lim=M.lim||{};M.sal=M.sal||{from:15,to:18};M.nid=M.nid||1;M.loans=M.loans||[];
 // чаевые — первая категория дохода
 if(!M.cats.inc.some(c=>c.id==="transfers"))M.cats.inc.splice(1,0,{id:"transfers",n:"Переводы на карту",i:"swap",c:"#78d0c0",s:[{n:"Переводы",it:[{n:"От людей"},{n:"С другого банка"},{n:"Пособие"}]}]});
 if(!M.cats.inc.some(c=>c.id==="tips"))M.cats.inc.unshift({id:"tips",n:"Чаевые",i:"coins",c:"#f0c46a",s:[{n:"Чаевые",it:[{n:"Наличными"},{n:"На карту"}]}]});
@@ -301,7 +301,7 @@ function editor(){
   let h='<div class="edhead"><button type="button" class="chipbtn" data-sub="rep">‹ Назад</button><b>Настройки денег</b></div>'+
    '<div class="card"><div class="label">Вид экрана</div><div class="muted">Простой — одна главная цифра, добавление в два шага. Прежний — как было раньше. Данные общие.</div><div class="seg"><button type="button" data-ui="simple" aria-pressed="'+(M.ui!=="old")+'">Простой</button><button type="button" data-ui="old" aria-pressed="'+(M.ui==="old")+'">Прежний</button></div></div>'+
    '<div class="card"><div class="label">Учётный месяц</div><div class="muted">Период начинается в день, когда записана зарплата (кроме аванса). Окно зарплаты нужно для подсказки «до зарплаты N дней».</div>'+
-   '<div class="fgrid" style="grid-template-columns:1fr 1fr 1fr"><label>Зарплата с<input class="inp" id="salF" inputmode="numeric" value="'+M.sal.from+'"></label><label>по число<input class="inp" id="salT" inputmode="numeric" value="'+M.sal.to+'"></label><label>Бюджет, ₸<input class="inp" id="bud" inputmode="numeric" placeholder="нет" value="'+(M.budget||"")+'"></label></div></div>'+
+   '<div class="fgrid" style="grid-template-columns:1fr 1fr 1fr"><label>Зарплата с<input class="inp" id="salF" inputmode="numeric" value="'+M.sal.from+'"></label><label>по число<input class="inp" id="salT" inputmode="numeric" value="'+M.sal.to+'"></label></div><div class="label" style="margin-top:12px">Лимиты на месяц, ₸</div><div class="muted">Сумма лимитов — бюджет на месяц. Пустое поле — без лимита.</div><div class="fgrid" style="grid-template-columns:1fr 1fr 1fr">'+LIM.map(g=>'<label>'+g.n+'<input class="inp" data-lim="'+g.k+'" inputmode="numeric" placeholder="нет" value="'+(M.lim[g.k]||"")+'"></label>').join("")+'</div></div>'+
    '<div class="card"><div class="label">Рабочий день</div><div class="muted">До этого часа ночи записи идут во вчерашний день: чаевые после полуночи, поздний ужин, тренировка. Касается денег, питания и зала.</div>'+
    '<label class="fl">День заканчивается в<select class="inp" id="dayEnd">'+[0,1,2,3,4,5,6].map(h=>'<option value="'+h+'"'+((S.dayEnd==null?4:+S.dayEnd)===h?" selected":"")+">"+h+":00"+(h===0?" (полночь)":"")+"</option>").join("")+"</select></label></div>"+
    (window.Android&&Android.notify?'<div class="card"><div class="label">Виджет в шторке</div><label class="chk"><input type="checkbox" id="notifOn"'+(M.notif!==false?" checked":"")+'>Показывать «+ Доход / + Расход / Чек» и итог дня в уведомлениях</label></div>':"")+
@@ -363,6 +363,7 @@ root.addEventListener("change",e=>{const t=e.target,d=t.dataset,cats=M.cats[edT]
   if(t.id==="dayEnd"){S.dayEnd=+t.value;save();toast("Готово. Перезапусти приложение, чтобы питание тоже пересчиталось");rerender();return}
   if(t.id==="kaspiOn"){M.kaspiOff=!t.checked;save();return}
   if(t.id==="notifOn"){M.notif=t.checked;save();pushNotif();return}
+  if(t.dataset.lim){M.lim[t.dataset.lim]=+String(t.value).replace(/\D/g,"")||0;M.budget=LIM.reduce((s,g)=>s+(M.lim[g.k]||0),0);rerender();return}
   if(t.id==="salF"){M.sal.from=Math.min(28,Math.max(1,+t.value||15));rerender()}
   else if(t.id==="salT"){M.sal.to=Math.min(31,Math.max(1,+t.value||18));rerender()}
   else if(t.id==="bud"){M.budget=+String(t.value).replace(/\D/g,"")||0;rerender()}
@@ -727,6 +728,15 @@ window.addEventListener("DOMContentLoaded",()=>{if(!$("pageMoney").hidden)render
 // добавление как в «Финансах»: категория → подкатегория и сумма на своей клавиатуре.
 let sOpen=null,sOv=null;
 function daysLeft(){const t=parse(today()),nx=new Date(t.getFullYear(),t.getMonth()+(t.getDate()>=M.sal.from?1:0),M.sal.from,12);return Math.max(1,Math.round((nx-t)/864e5))}
+// лимиты по группам: бюджет на месяц = сумма лимитов
+const LIM=[{k:"eat",n:"Еда",cats:["food","cafe"]},{k:"fun",n:"Развлечения",cats:["fun"]},{k:"habit",n:"Привычки",cats:["habit"]}];
+const groupSpent=(P,cats)=>expLines(P).filter(l=>cats.includes(l.c)).reduce((s,l)=>s+l.a,0);
+function limBlock(P){
+  if(!P.open||P.custom||!LIM.some(g=>M.lim[g.k]))return "";
+  return '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">'+LIM.filter(g=>M.lim[g.k]).map(g=>{
+    const sp=groupSpent(P,g.cats),lim=M.lim[g.k],over=sp>lim,pct=Math.min(100,sp/lim*100);
+    return '<div><div class="kv" style="padding:0"><span>'+g.n+'</span><b class="'+(over?"neg":"")+'">'+fmt(sp)+" / "+fmt(lim)+' ₸</b></div><div class="track"><i style="width:'+pct+'%"></i></div></div>'}).join("")+"</div>";
+}
 function sHead(P){
   const s=sums(P),last=starts().length-1,ptxt=P.custom?P.label:short(P.a)+" – "+(P.open?"сейчас":short(P.b));
   const nav=P.custom?'<button type="button" class="per" data-pp="open">'+esc(ptxt)+' ▾</button>':
@@ -737,7 +747,7 @@ function sHead(P){
       '<div class="muted">до зарплаты '+daysLeft()+' дн. · <button type="button" class="lnk" data-sx="acc">на счетах '+fmt(onAcc())+" ₸</button></div></div>"}
   else main='<div class="smain"><span>'+(P.open?"Потрачено":"Потрачено за период")+'</span><b>'+fmt(s.e)+' <small>₸</small></b><div class="muted">пришло +'+fmt(s.i)+" ₸ · итог "+(s.b>=0?"+":"−")+fmt(Math.abs(s.b))+" ₸</div></div>"+
     (P.custom?'<button type="button" class="chipbtn back" data-pp="reset">↺ Вернуться к периоду от зарплаты</button>':"");
-  return '<div class="hero"><div class="htop">'+nav+'<button type="button" class="sgear" data-sub="edit">'+svg("gear")+"<span>Настройки</span></button></div>"+main+"</div>"+
+  return '<div class="hero"><div class="htop">'+nav+'<button type="button" class="sgear" data-sub="edit">'+svg("gear")+"<span>Настройки</span></button></div>"+main+limBlock(P)+"</div>"+
     (ppOpen?picker():"")+
     (hasVoice?'<button type="button" class="vbar" data-sx="voice">'+svg("mic")+"<span>Скажи, что купил: «кофе 350, вода 300»</span></button>":"")+
     '<div class="acts"><button type="button" class="bigbtn" data-sx="exp">'+svg("minus")+'Расход</button><button type="button" class="bigbtn ghost" data-sx="inc">'+svg("plus")+"Доход</button>"+
